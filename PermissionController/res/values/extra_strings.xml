@@ -27,4 +27,29 @@
     <string name="limited_storage_empty_images">No images added</string>
     <string name="limited_storage_delete_item">Remove</string>
     <string name="limited_storage_add_failed">Could not add selected item</string>
+
+    <string name="limited_contact_access_title">Limited contact access</string>
+    <string name="limited_contact_add_contact">Add contact</string>
+    <string name="limited_contact_add_group">Add group</string>
+    <string name="limited_contact_add_data">Add number/email</string>
+    <string name="limited_contact_category_contacts">Contacts</string>
+    <string name="limited_contact_category_groups">Groups</string>
+    <string name="limited_contact_category_data">Numbers &amp; emails</string>
+    <string name="limited_contact_empty_contacts">No contacts added</string>
+    <string name="limited_contact_empty_groups">No groups added</string>
+    <string name="limited_contact_empty_data">No numbers or emails added</string>
+    <string name="limited_contact_picker_title_contacts">Select contacts</string>
+    <string name="limited_contact_picker_title_groups">Select groups</string>
+    <string name="limited_contact_picker_title_data">Select numbers or emails</string>
+    <string name="limited_contact_picker_empty">No items available</string>
+    <string name="limited_contact_picker_selected_count">%1$d selected</string>
+    <string name="limited_contact_picker_select">Select</string>
+    <string name="limited_contact_picker_select_all">Select all</string>
+    <string name="limited_contact_picker_deselect_all">Deselect all</string>
+    <string name="limited_contact_picker_sort_by">Sort by</string>
+    <string name="limited_contact_sort_name_asc">Name (A\u2013Z)</string>
+    <string name="limited_contact_sort_name_desc">Name (Z\u2013A)</string>
+    <string name="limited_contact_sort_phone_first">Phone numbers first</string>
+    <string name="limited_contact_sort_email_first">Emails first</string>
+    <string name="limited_contact_no_name">(No name)</string>
 </resources>

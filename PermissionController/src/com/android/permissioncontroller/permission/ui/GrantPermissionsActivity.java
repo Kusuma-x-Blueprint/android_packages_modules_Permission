@@ -95,6 +95,7 @@ import com.android.permissioncontroller.permission.ui.model.Prompt;
 import com.android.permissioncontroller.permission.ui.wear.GrantPermissionsWearViewHandler;
 import com.android.permissioncontroller.permission.utils.ContextCompat;
 import com.android.permissioncontroller.permission.utils.KotlinUtils;
+import com.android.permissioncontroller.permission.utils.LimitedContactAccessHelper;
 import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper;
 import com.android.permissioncontroller.permission.utils.PermissionMapping;
 import com.android.permissioncontroller.permission.utils.Utils;
@@ -1193,12 +1194,17 @@ public class GrantPermissionsActivity extends SettingsActivity
                     && mTargetPackage != null) {
                 final boolean limitedStorageEnabled =
                         LimitedStorageAccessHelper.isEnabled(this, mTargetPackage);
+                final boolean limitedContactEnabled =
+                        LimitedContactAccessHelper.isEnabled(this, mTargetPackage);
                 for (int i = 0; i < resultPermissions.length; i++) {
                     String permission = resultPermissions[i];
                     int grantResult = mPackageManager.checkPermission(permission, mTargetPackage);
                     if (grantResult != PackageManager.PERMISSION_GRANTED
-                            && limitedStorageEnabled
-                            && LimitedStorageAccessHelper.isStoragePermission(permission)) {
+                            && ((limitedStorageEnabled
+                                    && LimitedStorageAccessHelper.isStoragePermission(permission))
+                                    || (limitedContactEnabled
+                                    && LimitedContactAccessHelper.isContactsPermission(
+                                            permission)))) {
                         grantResult = PackageManager.PERMISSION_GRANTED;
                     }
                     grantResults[i] = grantResult;
