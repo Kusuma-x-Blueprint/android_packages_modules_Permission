@@ -103,6 +103,7 @@ import com.android.permissioncontroller.permission.ui.ManagePermissionsActivity.
 import com.android.permissioncontroller.permission.ui.ManagePermissionsActivity.EXTRA_RESULT_PERMISSION_RESULT
 import com.android.permissioncontroller.permission.ui.model.grantPermissions.BackgroundGrantBehavior
 import com.android.permissioncontroller.permission.ui.model.grantPermissions.BasicGrantBehavior
+import com.android.permissioncontroller.permission.ui.model.grantPermissions.ContactsGrantBehavior
 import com.android.permissioncontroller.permission.ui.model.grantPermissions.GrantBehavior
 import com.android.permissioncontroller.permission.ui.model.grantPermissions.HealthGrantBehavior
 import com.android.permissioncontroller.permission.ui.model.grantPermissions.LocationGrantBehavior
@@ -115,6 +116,7 @@ import com.android.permissioncontroller.permission.utils.KotlinUtils.grantBackgr
 import com.android.permissioncontroller.permission.utils.KotlinUtils.grantForegroundRuntimePermissions
 import com.android.permissioncontroller.permission.utils.KotlinUtils.revokeBackgroundRuntimePermissions
 import com.android.permissioncontroller.permission.utils.KotlinUtils.revokeForegroundRuntimePermissions
+import com.android.permissioncontroller.permission.utils.LimitedContactAccessHelper
 import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper
 import com.android.permissioncontroller.permission.utils.PermissionMapping
 import com.android.permissioncontroller.permission.utils.SafetyNetLogger
@@ -812,7 +814,11 @@ class GrantPermissionsViewModel(
             oneTime = false,
             filterPermissions = groupState.group.permissions.keys.toList(),
         )
-        LimitedStorageAccessHelper.setEnabled(app, packageName, true)
+        if (LimitedContactAccessHelper.isContactsPermissionGroup(groupState.group.permGroupName)) {
+            LimitedContactAccessHelper.setEnabled(app, packageName, true)
+        } else {
+            LimitedStorageAccessHelper.setEnabled(app, packageName, true)
+        }
         groupState.state = STATE_GRANTED
         reportButtonClickResult(
             groupState,
@@ -1153,19 +1159,27 @@ class GrantPermissionsViewModel(
         val targetGroupName =
             groupStates.entries
                 .firstOrNull { (name, gs) ->
-                    LimitedStorageAccessHelper.isStoragePermissionGroup(name) &&
+                    (LimitedStorageAccessHelper.isStoragePermissionGroup(name) ||
+                        LimitedContactAccessHelper.isContactsPermissionGroup(name)) &&
                         gs.state == STATE_UNKNOWN
                 }
                 ?.key
                 ?: groupStates.keys.firstOrNull {
-                    LimitedStorageAccessHelper.isStoragePermissionGroup(it)
+                    LimitedStorageAccessHelper.isStoragePermissionGroup(it) ||
+                        LimitedContactAccessHelper.isContactsPermissionGroup(it)
                 }
                 ?: return
 
         pendingLimitedStorageGroupName = targetGroupName
-        LimitedStorageAccessHelper.setEnabled(app, packageName, true)
+        val intent =
+            if (LimitedContactAccessHelper.isContactsPermissionGroup(targetGroupName)) {
+                LimitedContactAccessHelper.setEnabled(app, packageName, true)
+                LimitedContactAccessHelper.createManageIntent(app, packageName, user)
+            } else {
+                LimitedStorageAccessHelper.setEnabled(app, packageName, true)
+                LimitedStorageAccessHelper.createManageIntent(app, packageName, user)
+            }
         setPhotoPickerCallback()
-        val intent = LimitedStorageAccessHelper.createManageIntent(app, packageName, user)
         activity.startActivityForResult(intent, PHOTO_PICKER_REQUEST_CODE)
     }
 
@@ -1261,6 +1275,7 @@ class GrantPermissionsViewModel(
             STORAGE,
             READ_MEDIA_VISUAL,
             READ_MEDIA_AURAL -> StorageGrantBehavior
+            android.Manifest.permission_group.CONTACTS -> ContactsGrantBehavior
             else -> {
                 if (Utils.hasPermWithBackgroundModeCompat(group)) {
                     BackgroundGrantBehavior

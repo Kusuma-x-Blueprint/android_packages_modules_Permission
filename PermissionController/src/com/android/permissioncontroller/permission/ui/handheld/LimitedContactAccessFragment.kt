@@ -40,7 +40,6 @@ import com.android.settingslib.widget.LayoutPreference
 class LimitedContactAccessFragment : PreferenceFragmentCompat() {
 
     private lateinit var targetPackageName: String
-    private lateinit var targetUser: UserHandle
 
     private lateinit var contactsCategory: PreferenceCategory
     private lateinit var groupsCategory: PreferenceCategory
@@ -53,8 +52,6 @@ class LimitedContactAccessFragment : PreferenceFragmentCompat() {
 
         val args = requireArguments()
         targetPackageName = args.getString(Intent.EXTRA_PACKAGE_NAME) ?: ""
-        @Suppress("DEPRECATION")
-        targetUser = args.getParcelable(Intent.EXTRA_USER) ?: android.os.Process.myUserHandle()
 
         pickerLauncher =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->

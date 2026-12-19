@@ -81,6 +81,7 @@ import com.android.permissioncontroller.permission.ui.v34.PermissionRationaleAct
 import com.android.permissioncontroller.permission.utils.KotlinUtils
 import com.android.permissioncontroller.permission.utils.KotlinUtils.isLocationAccuracyEnabled
 import com.android.permissioncontroller.permission.utils.KotlinUtils.isPhotoPickerPromptEnabled
+import com.android.permissioncontroller.permission.utils.LimitedContactAccessHelper
 import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper
 import com.android.permissioncontroller.permission.utils.LocationUtils
 import com.android.permissioncontroller.permission.utils.PermissionMapping
@@ -561,14 +562,24 @@ class AppPermissionViewModel(
                         detailResIdLiveData.value = detailId.first to detailId.second
                     }
                 } else if (
-                    LimitedStorageAccessHelper.isStoragePermissionGroup(group.permGroupName)
+                    LimitedStorageAccessHelper.isStoragePermissionGroup(group.permGroupName) ||
+                        LimitedContactAccessHelper.isContactsPermissionGroup(group.permGroupName)
                 ) {
-                    // Allow / Allow limited access / Don't allow for all storage/media groups
+                    // Allow / Allow limited access / Don't allow for storage and contacts groups
                     allowedState.isShown = true
                     deniedState.isShown = true
                     selectState.isShown = true
 
-                    val limitedEnabled = LimitedStorageAccessHelper.isEnabled(app, packageName)
+                    val limitedEnabled =
+                        if (
+                            LimitedContactAccessHelper.isContactsPermissionGroup(
+                                group.permGroupName
+                            )
+                        ) {
+                            LimitedContactAccessHelper.isEnabled(app, packageName)
+                        } else {
+                            LimitedStorageAccessHelper.isEnabled(app, packageName)
+                        }
                     val isFullGranted = group.isGranted && !isPartialStorageGrant(group)
                     allowedState.isChecked = isFullGranted
                     selectState.isChecked = !isFullGranted && limitedEnabled
@@ -857,7 +868,12 @@ class AppPermissionViewModel(
     }
 
     fun openPhotoPicker(fragment: Fragment) {
-        val intent = LimitedStorageAccessHelper.createManageIntent(app, packageName, user)
+        val intent =
+            if (LimitedContactAccessHelper.isContactsPermissionGroup(permGroupName)) {
+                LimitedContactAccessHelper.createManageIntent(app, packageName, user)
+            } else {
+                LimitedStorageAccessHelper.createManageIntent(app, packageName, user)
+            }
         fragment.startActivity(intent)
     }
 
@@ -932,7 +948,11 @@ class AppPermissionViewModel(
                     group,
                     filterPermissions = group.permissions.keys.toList(),
                 )
-            LimitedStorageAccessHelper.setEnabled(app, packageName, true)
+            if (LimitedContactAccessHelper.isContactsPermissionGroup(group.permGroupName)) {
+                LimitedContactAccessHelper.setEnabled(app, packageName, true)
+            } else {
+                LimitedStorageAccessHelper.setEnabled(app, packageName, true)
+            }
             logPermissionChanges(group, newGroup, buttonClicked)
             buttonStateLiveData.update()
             return
@@ -940,6 +960,9 @@ class AppPermissionViewModel(
 
         if (LimitedStorageAccessHelper.isStoragePermissionGroup(group.permGroupName)) {
             LimitedStorageAccessHelper.setEnabled(app, packageName, false)
+            buttonStateLiveData.update()
+        } else if (LimitedContactAccessHelper.isContactsPermissionGroup(group.permGroupName)) {
+            LimitedContactAccessHelper.setEnabled(app, packageName, false)
             buttonStateLiveData.update()
         }
 
