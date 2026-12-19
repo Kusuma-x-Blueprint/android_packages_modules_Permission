@@ -174,10 +174,7 @@ class LimitedContactAccessFragment : PreferenceFragmentCompat() {
     ) : Preference(context) {
 
         init {
-            val primaryText =
-                item.label.ifBlank {
-                    item.sublabel.ifBlank { context.getString(R.string.limited_contact_no_name) }
-                }
+            val primaryText = item.label.ifBlank { item.sublabel }
             title = primaryText
             if (item.sublabel.isNotEmpty() && item.sublabel != primaryText) {
                 summary = item.sublabel

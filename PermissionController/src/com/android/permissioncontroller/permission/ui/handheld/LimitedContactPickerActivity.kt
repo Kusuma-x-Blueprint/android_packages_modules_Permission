@@ -377,10 +377,7 @@ class LimitedContactPickerActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val item = items[position]
-            val primaryText =
-                item.label.ifBlank {
-                    item.sublabel.ifBlank { getString(R.string.limited_contact_no_name) }
-                }
+            val primaryText = item.label.ifBlank { item.sublabel }
             holder.title.text = primaryText
             if (item.sublabel.isNotEmpty() && item.sublabel != primaryText) {
                 holder.subtitle.text = item.sublabel

@@ -51,5 +51,4 @@
     <string name="limited_contact_sort_name_desc">Name (Z\u2013A)</string>
     <string name="limited_contact_sort_phone_first">Phone numbers first</string>
     <string name="limited_contact_sort_email_first">Emails first</string>
-    <string name="limited_contact_no_name">(No name)</string>
 </resources>
