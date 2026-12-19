@@ -81,7 +81,6 @@ import com.android.permissioncontroller.permission.ui.v34.PermissionRationaleAct
 import com.android.permissioncontroller.permission.utils.KotlinUtils
 import com.android.permissioncontroller.permission.utils.KotlinUtils.isLocationAccuracyEnabled
 import com.android.permissioncontroller.permission.utils.KotlinUtils.isPhotoPickerPromptEnabled
-import com.android.permissioncontroller.permission.utils.KotlinUtils.openPhotoPickerForApp
 import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper
 import com.android.permissioncontroller.permission.utils.LocationUtils
 import com.android.permissioncontroller.permission.utils.PermissionMapping
@@ -703,21 +702,6 @@ class AppPermissionViewModel(
                 permGroupName
             ) ?: return
         fragment.startActivity(restrictionIntent)
-    }
-
-    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codename = "UpsideDownCake")
-    private fun shouldShowPhotoPickerPromptForApp(group: LightAppPermGroup): Boolean {
-        if (
-            !isPhotoPickerPromptEnabled() ||
-                group.packageInfo.targetSdkVersion < Build.VERSION_CODES.TIRAMISU
-        ) {
-            return false
-        }
-        if (group.packageInfo.targetSdkVersion >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            return true
-        }
-        val userSelectedPerm = group.permissions[READ_MEDIA_VISUAL_USER_SELECTED] ?: return false
-        return !userSelectedPerm.isImplicit
     }
 
     private fun isLocationAccuracyAvailableForApp(group: LightAppPermGroup): Boolean {
