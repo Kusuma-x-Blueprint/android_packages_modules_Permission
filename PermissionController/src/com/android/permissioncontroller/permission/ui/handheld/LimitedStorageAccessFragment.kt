@@ -1,0 +1,284 @@
+/*
+ * Copyright (C) 2026 Pelita
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.permissioncontroller.permission.ui.handheld
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.UserHandle
+import android.widget.Button
+import android.widget.ImageButton
+import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceViewHolder
+import com.android.permissioncontroller.R
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.StorageGrantItem
+import com.android.settingslib.widget.LayoutPreference
+
+/**
+ * Settings screen for managing an app's Limited Storage Access items:
+ * 3 ActionButtons (Add folder, Add file, Add image) and categorized lists
+ * (Folders, Files, Images), each item with a delete button.
+ */
+class LimitedStorageAccessFragment : PreferenceFragmentCompat() {
+
+    private lateinit var targetPackageName: String
+    private lateinit var targetUser: UserHandle
+
+    private lateinit var foldersCategory: PreferenceCategory
+    private lateinit var filesCategory: PreferenceCategory
+    private lateinit var imagesCategory: PreferenceCategory
+
+    private lateinit var addFolderLauncher: ActivityResultLauncher<Intent>
+    private lateinit var addFileLauncher: ActivityResultLauncher<Intent>
+    private lateinit var addImageLauncher: ActivityResultLauncher<Intent>
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val args = requireArguments()
+        targetPackageName = args.getString(Intent.EXTRA_PACKAGE_NAME) ?: ""
+        @Suppress("DEPRECATION")
+        targetUser =
+            args.getParcelable(Intent.EXTRA_USER) ?: android.os.Process.myUserHandle()
+
+        addFolderLauncher =
+            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                handlePickerResult(
+                    result.resultCode,
+                    result.data,
+                    LimitedStorageAccessHelper.GRANT_TYPE_FOLDER,
+                )
+            }
+        addFileLauncher =
+            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                handlePickerResult(
+                    result.resultCode,
+                    result.data,
+                    LimitedStorageAccessHelper.GRANT_TYPE_FILE,
+                )
+            }
+        addImageLauncher =
+            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                handlePickerResult(
+                    result.resultCode,
+                    result.data,
+                    LimitedStorageAccessHelper.GRANT_TYPE_IMAGE,
+                )
+            }
+    }
+
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        val context = requireContext()
+        val screen = preferenceManager.createPreferenceScreen(context)
+
+        val actionsPref =
+            LayoutPreference(context, R.layout.limited_storage_action_buttons).apply {
+                key = "limited_storage_actions"
+                isSelectable = false
+            }
+        actionsPref.findViewById<Button>(R.id.btn_add_folder)?.setOnClickListener {
+            launchFolderPicker()
+        }
+        actionsPref.findViewById<Button>(R.id.btn_add_file)?.setOnClickListener {
+            launchFilePicker("*/*", addFileLauncher)
+        }
+        actionsPref.findViewById<Button>(R.id.btn_add_image)?.setOnClickListener {
+            launchFilePicker("image/*", addImageLauncher)
+        }
+        screen.addPreference(actionsPref)
+
+        foldersCategory =
+            PreferenceCategory(context).apply {
+                key = "category_folders"
+                setTitle(R.string.limited_storage_category_folders)
+            }
+        filesCategory =
+            PreferenceCategory(context).apply {
+                key = "category_files"
+                setTitle(R.string.limited_storage_category_files)
+            }
+        imagesCategory =
+            PreferenceCategory(context).apply {
+                key = "category_images"
+                setTitle(R.string.limited_storage_category_images)
+            }
+
+        screen.addPreference(foldersCategory)
+        screen.addPreference(filesCategory)
+        screen.addPreference(imagesCategory)
+
+        preferenceScreen = screen
+        refreshGrants()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshGrants()
+    }
+
+    private fun launchFolderPicker() {
+        val intent =
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                putExtra(LimitedStorageAccessHelper.EXTRA_LIMITED_STORAGE_ACCESS_MODE, true)
+                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            }
+        addFolderLauncher.launch(intent)
+    }
+
+    private fun launchFilePicker(mimeType: String, launcher: ActivityResultLauncher<Intent>) {
+        val intent =
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = mimeType
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                putExtra(LimitedStorageAccessHelper.EXTRA_LIMITED_STORAGE_ACCESS_MODE, true)
+                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            }
+        launcher.launch(intent)
+    }
+
+    private fun handlePickerResult(resultCode: Int, data: Intent?, grantType: Int) {
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            return
+        }
+        val uris = mutableListOf<Uri>()
+        val clipData = data.clipData
+        if (clipData != null && clipData.itemCount > 0) {
+            for (i in 0 until clipData.itemCount) {
+                clipData.getItemAt(i).uri?.let { uris.add(it) }
+            }
+        } else {
+            data.data?.let { uris.add(it) }
+        }
+        if (uris.isEmpty()) {
+            return
+        }
+
+        val context = requireContext()
+        val userId = targetUser.identifier
+        var anyFailed = false
+        for (uri in uris) {
+            val ok =
+                LimitedStorageAccessHelper.addGrant(
+                    context,
+                    targetPackageName,
+                    userId,
+                    uri,
+                    grantType,
+                )
+            if (!ok) {
+                anyFailed = true
+            }
+        }
+        if (anyFailed) {
+            Toast.makeText(context, R.string.limited_storage_add_failed, Toast.LENGTH_SHORT).show()
+        }
+        refreshGrants()
+    }
+
+    private fun refreshGrants() {
+        val context = context ?: return
+        if (targetPackageName.isEmpty()) return
+
+        val grants =
+            LimitedStorageAccessHelper.getGrants(
+                context,
+                targetPackageName,
+                targetUser.identifier,
+            )
+
+        val folders = grants.filter { it.grantType == LimitedStorageAccessHelper.GRANT_TYPE_FOLDER }
+        val files = grants.filter { it.grantType == LimitedStorageAccessHelper.GRANT_TYPE_FILE }
+        val images = grants.filter { it.grantType == LimitedStorageAccessHelper.GRANT_TYPE_IMAGE }
+
+        populateCategory(foldersCategory, folders, R.string.limited_storage_empty_folders)
+        populateCategory(filesCategory, files, R.string.limited_storage_empty_files)
+        populateCategory(imagesCategory, images, R.string.limited_storage_empty_images)
+    }
+
+    private fun populateCategory(
+        category: PreferenceCategory,
+        items: List<StorageGrantItem>,
+        emptyResId: Int,
+    ) {
+        category.removeAll()
+        val context = requireContext()
+        if (items.isEmpty()) {
+            val emptyPref =
+                Preference(context).apply {
+                    setSummary(emptyResId)
+                    isSelectable = false
+                    isEnabled = false
+                }
+            category.addPreference(emptyPref)
+            return
+        }
+
+        for (item in items) {
+            val pref =
+                StorageGrantPreference(context, item) { toDelete ->
+                    LimitedStorageAccessHelper.removeGrant(
+                        context,
+                        targetPackageName,
+                        targetUser.identifier,
+                        toDelete.path,
+                    )
+                    refreshGrants()
+                }
+            category.addPreference(pref)
+        }
+    }
+
+    private class StorageGrantPreference(
+        context: Context,
+        private val item: StorageGrantItem,
+        private val onDelete: (StorageGrantItem) -> Unit,
+    ) : Preference(context) {
+
+        init {
+            title = item.displayName
+            isSelectable = false
+            widgetLayoutResource = R.layout.limited_storage_delete_widget
+        }
+
+        override fun onBindViewHolder(holder: PreferenceViewHolder) {
+            super.onBindViewHolder(holder)
+            val deleteBtn = holder.findViewById(R.id.btn_delete_grant) as? ImageButton
+            deleteBtn?.setOnClickListener { onDelete(item) }
+        }
+    }
+
+    companion object {
+        fun newInstance(packageName: String, user: UserHandle): LimitedStorageAccessFragment {
+            return LimitedStorageAccessFragment().apply {
+                arguments =
+                    Bundle().apply {
+                        putString(Intent.EXTRA_PACKAGE_NAME, packageName)
+                        putParcelable(Intent.EXTRA_USER, user)
+                    }
+            }
+        }
+    }
+}

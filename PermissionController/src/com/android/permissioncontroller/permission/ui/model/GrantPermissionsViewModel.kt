@@ -112,11 +112,17 @@ import com.android.permissioncontroller.permission.ui.model.grantPermissions.Sto
 import com.android.permissioncontroller.permission.ui.v34.PermissionRationaleActivity
 import com.android.permissioncontroller.permission.utils.ContextCompat
 import com.android.permissioncontroller.permission.utils.KotlinUtils
-import com.android.permissioncontroller.permission.utils.KotlinUtils.grantBackgroundRuntimePermissions
-import com.android.permissioncontroller.permission.utils.KotlinUtils.grantForegroundRuntimePermissions
-import com.android.permissioncontroller.permission.utils.KotlinUtils.openPhotoPickerForApp
-import com.android.permissioncontroller.permission.utils.KotlinUtils.revokeBackgroundRuntimePermissions
-import com.android.permissioncontroller.permission.utils.KotlinUtils.revokeForegroundRuntimePermissions
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper
+import com.android.permissioncontroller.permission.utils.KotlinUtils
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.grantBackgroundRuntimePermissions
+import com.android.permissioncontroller.permission.utils.KotlinUtils
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.grantForegroundRuntimePermissions
+import com.android.permissioncontroller.permission.utils.KotlinUtils
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.openPhotoPickerForApp
+import com.android.permissioncontroller.permission.utils.KotlinUtils
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.revokeBackgroundRuntimePermissions
+import com.android.permissioncontroller.permission.utils.KotlinUtils
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.revokeForegroundRuntimePermissions
 import com.android.permissioncontroller.permission.utils.PermissionMapping
 import com.android.permissioncontroller.permission.utils.PermissionMapping.getPartialStorageGrantPermissionsForGroup
 import com.android.permissioncontroller.permission.utils.SafetyNetLogger
@@ -804,58 +810,17 @@ class GrantPermissionsViewModel(
         }
     }
 
+    private var pendingLimitedStorageGroupName: String? = null
+
     private fun grantUserSelectedVisualGroupPermissions(groupState: GroupState) {
-        val userSelectedPerm =
-            groupState.group.permissions[READ_MEDIA_VISUAL_USER_SELECTED] ?: return
-        if (userSelectedPerm.isImplicit) {
-            val nonSelectedPerms =
-                groupState.group.permissions.keys.filter { it != READ_MEDIA_VISUAL_USER_SELECTED }
-            // If the permission is implicit, grant USER_SELECTED as user set, and all other
-            // permissions as one time, and without app ops.
-            grantForegroundRuntimePermissions(
-                app,
-                groupState.group,
-                listOf(READ_MEDIA_VISUAL_USER_SELECTED)
-            )
-            grantForegroundRuntimePermissions(
-                app,
-                groupState.group,
-                nonSelectedPerms,
-                isOneTime = true,
-                userFixed = false,
-                withoutAppOps = true
-            )
-            val appPermGroup =
-                AppPermissionGroup.create(
-                    app,
-                    packageName,
-                    groupState.group.permGroupName,
-                    groupState.group.userHandle,
-                    false
-                )
-            appPermGroup.setSelfRevoked()
-            appPermGroup.persistChanges(false, null, nonSelectedPerms.toSet())
-        } else {
-            val partialPerms =
-                getPartialStorageGrantPermissionsForGroup(groupState.group).filter {
-                    it in groupState.affectedPermissions
-                }
-            val nonSelectedPerms = groupState.affectedPermissions.filter { it !in partialPerms }
-            val setUserFixed = userSelectedPerm.isUserFixed || userSelectedPerm.isUserSet
-            grantForegroundRuntimePermissions(
-                app,
-                groupState.group,
-                partialPerms.toList(),
-                userFixed = setUserFixed
-            )
-            revokeForegroundRuntimePermissions(
-                app,
-                groupState.group,
-                userFixed = setUserFixed,
-                oneTime = false,
-                filterPermissions = nonSelectedPerms
-            )
-        }
+        revokeForegroundRuntimePermissions(
+            app,
+            groupState.group,
+            userFixed = false,
+            oneTime = false,
+            filterPermissions = groupState.group.permissions.keys.toList(),
+        )
+        LimitedStorageAccessHelper.setEnabled(app, packageName, true)
         groupState.state = STATE_GRANTED
         reportButtonClickResult(
             groupState,
@@ -1193,28 +1158,32 @@ class GrantPermissionsViewModel(
         if (activityResultCallback != null) {
             return
         }
-        if (groupStates[READ_MEDIA_VISUAL]?.affectedPermissions == null) {
-            return
-        }
+        val targetGroupName =
+            groupStates.entries
+                .firstOrNull { (name, gs) ->
+                    LimitedStorageAccessHelper.isStoragePermissionGroup(name) &&
+                        gs.state == STATE_UNKNOWN
+                }
+                ?.key
+                ?: groupStates.keys.firstOrNull {
+                    LimitedStorageAccessHelper.isStoragePermissionGroup(it)
+                }
+                ?: return
+
+        pendingLimitedStorageGroupName = targetGroupName
+        LimitedStorageAccessHelper.setEnabled(app, packageName, true)
         setPhotoPickerCallback()
-        openPhotoPickerForApp(
-            activity,
-            packageInfo.uid,
-            unfilteredAffectedPermissions,
-            PHOTO_PICKER_REQUEST_CODE
-        )
+        val intent = LimitedStorageAccessHelper.createManageIntent(app, packageName, user)
+        activity.startActivityForResult(intent, PHOTO_PICKER_REQUEST_CODE)
     }
 
     private fun setPhotoPickerCallback() {
         activityResultCallback =
             ResultCallback(
-                { data ->
-                    val anySelected = data?.getBooleanExtra(INTENT_PHOTOS_SELECTED, true) == true
-                    if (anySelected) {
-                        onPermissionGrantResult(READ_MEDIA_VISUAL, null, GRANTED_USER_SELECTED)
-                    } else {
-                        onPermissionGrantResult(READ_MEDIA_VISUAL, null, CANCELED)
-                    }
+                { _ ->
+                    val targetGroup = pendingLimitedStorageGroupName ?: READ_MEDIA_VISUAL
+                    pendingLimitedStorageGroupName = null
+                    onPermissionGrantResult(targetGroup, null, GRANTED_USER_SELECTED)
                     requestInfosLiveData.update()
                 },
                 PHOTO_PICKER_REQUEST_CODE

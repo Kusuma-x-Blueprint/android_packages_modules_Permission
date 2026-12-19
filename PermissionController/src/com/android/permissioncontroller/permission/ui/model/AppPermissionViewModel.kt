@@ -79,9 +79,13 @@ import com.android.permissioncontroller.permission.ui.v33.AdvancedConfirmDialogA
 import com.android.permissioncontroller.permission.ui.v34.PermissionRationaleActivity
 import com.android.permissioncontroller.permission.ui.v34.PermissionRationaleActivity.EXTRA_SHOULD_SHOW_SETTINGS_SECTION
 import com.android.permissioncontroller.permission.utils.KotlinUtils
-import com.android.permissioncontroller.permission.utils.KotlinUtils.isLocationAccuracyEnabled
-import com.android.permissioncontroller.permission.utils.KotlinUtils.isPhotoPickerPromptEnabled
-import com.android.permissioncontroller.permission.utils.KotlinUtils.openPhotoPickerForApp
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper
+import com.android.permissioncontroller.permission.utils.KotlinUtils
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.isLocationAccuracyEnabled
+import com.android.permissioncontroller.permission.utils.KotlinUtils
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.isPhotoPickerPromptEnabled
+import com.android.permissioncontroller.permission.utils.KotlinUtils
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.openPhotoPickerForApp
 import com.android.permissioncontroller.permission.utils.LocationUtils
 import com.android.permissioncontroller.permission.utils.PermissionMapping
 import com.android.permissioncontroller.permission.utils.PermissionMapping.getPartialStorageGrantPermissionsForGroup
@@ -561,17 +565,18 @@ class AppPermissionViewModel(
                         detailResIdLiveData.value = detailId.first to detailId.second
                     }
                 } else if (
-                    shouldShowPhotoPickerPromptForApp(group) &&
-                        group.permGroupName == READ_MEDIA_VISUAL
+                    LimitedStorageAccessHelper.isStoragePermissionGroup(group.permGroupName)
                 ) {
-                    // Allow / Select Photos / Deny case
+                    // Allow / Allow limited access / Don't allow for all storage/media groups
                     allowedState.isShown = true
                     deniedState.isShown = true
                     selectState.isShown = true
 
-                    deniedState.isChecked = !group.isGranted
-                    selectState.isChecked = isPartialStorageGrant(group)
-                    allowedState.isChecked = group.isGranted && !isPartialStorageGrant(group)
+                    val limitedEnabled = LimitedStorageAccessHelper.isEnabled(app, packageName)
+                    val isFullGranted = group.isGranted && !isPartialStorageGrant(group)
+                    allowedState.isChecked = isFullGranted
+                    selectState.isChecked = !isFullGranted && limitedEnabled
+                    deniedState.isChecked = !isFullGranted && !limitedEnabled
                     if (group.foreground.isPolicyFixed || group.foreground.isSystemFixed) {
                         allowedState.isEnabled = false
                         selectState.isEnabled = false
@@ -871,13 +876,8 @@ class AppPermissionViewModel(
     }
 
     fun openPhotoPicker(fragment: Fragment) {
-        val appPermGroup = lightAppPermGroup ?: return
-        openPhotoPickerForApp(
-            fragment.requireActivity(),
-            appPermGroup.packageInfo.uid,
-            appPermGroup.foregroundPermNames,
-            0
-        )
+        val intent = LimitedStorageAccessHelper.createManageIntent(app, packageName, user)
+        fragment.startActivity(intent)
     }
 
     /**
@@ -945,22 +945,21 @@ class AppPermissionViewModel(
         }
 
         if (changeRequest == ChangeRequest.PHOTOS_SELECTED) {
-            val partialGrantPerms = getPartialStorageGrantPermissionsForGroup(group)
-            val nonSelectedPerms = group.permissions.keys.filter { it !in partialGrantPerms }
-            var newGroup =
+            val newGroup =
                 KotlinUtils.revokeForegroundRuntimePermissions(
                     app,
                     group,
-                    filterPermissions = nonSelectedPerms
+                    filterPermissions = group.permissions.keys.toList(),
                 )
-            newGroup =
-                KotlinUtils.grantForegroundRuntimePermissions(
-                    app,
-                    newGroup,
-                    filterPermissions = partialGrantPerms.toList()
-                )
+            LimitedStorageAccessHelper.setEnabled(app, packageName, true)
             logPermissionChanges(group, newGroup, buttonClicked)
+            buttonStateLiveData.update()
             return
+        }
+
+        if (LimitedStorageAccessHelper.isStoragePermissionGroup(group.permGroupName)) {
+            LimitedStorageAccessHelper.setEnabled(app, packageName, false)
+            buttonStateLiveData.update()
         }
 
         val shouldGrantForeground = changeRequest andValue ChangeRequest.GRANT_FOREGROUND != 0

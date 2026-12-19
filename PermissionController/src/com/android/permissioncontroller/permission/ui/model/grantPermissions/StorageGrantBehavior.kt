@@ -42,39 +42,17 @@ object StorageGrantBehavior : GrantBehavior() {
     ): Prompt {
         val appSupportsSplitStoragePermissions = appSupportsSplitStoragePermissions(group)
         if (!SdkLevel.isAtLeastT()) {
-            return Prompt.BASIC
+            return Prompt.SELECT_PHOTOS
         } else if (appSupportsSplitStoragePermissions && group.permGroupName == STORAGE) {
             return Prompt.NO_UI_REJECT_THIS_GROUP
         }
 
-        if (appSupportsSplitStoragePermissions && !shouldShowPhotoPickerPromptForApp(group)) {
-            return Prompt.BASIC
-        }
-
-        if (!appSupportsSplitStoragePermissions) {
-            if (group.packageInfo.targetSdkVersion < Build.VERSION_CODES.Q) {
-                return Prompt.STORAGE_SUPERGROUP_PRE_Q
-            } else {
-                return Prompt.STORAGE_SUPERGROUP_Q_TO_S
-            }
-        }
-
-        // Else, app supports the new photo picker dialog
         if (requestedPerms.all { it in getPartialGrantPermissions(group) }) {
             // Do not allow apps to request only READ_MEDIA_VISUAL_USER_SELECTED
             return Prompt.NO_UI_REJECT_THIS_GROUP
         }
 
-        val userSelectedPerm = group.permissions[READ_MEDIA_VISUAL_USER_SELECTED]
-        if (userSelectedPerm?.isUserFixed == true && userSelectedPerm.isGranted) {
-            return Prompt.NO_UI_PHOTO_PICKER_REDIRECT
-        }
-
-        if (userSelectedPerm?.isGranted == true) {
-            return Prompt.SELECT_MORE_PHOTOS
-        } else {
-            return Prompt.SELECT_PHOTOS
-        }
+        return Prompt.SELECT_PHOTOS
     }
 
     override fun getDenyButton(

@@ -95,6 +95,7 @@ import com.android.permissioncontroller.permission.ui.model.Prompt;
 import com.android.permissioncontroller.permission.ui.wear.GrantPermissionsWearViewHandler;
 import com.android.permissioncontroller.permission.utils.ContextCompat;
 import com.android.permissioncontroller.permission.utils.KotlinUtils;
+import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper;
 import com.android.permissioncontroller.permission.utils.PermissionMapping;
 import com.android.permissioncontroller.permission.utils.Utils;
 import com.android.permissioncontroller.permission.utils.v35.MultiDeviceUtils;
@@ -1190,9 +1191,17 @@ public class GrantPermissionsActivity extends SettingsActivity
 
             if ((mDelegated || (mViewModel != null && mViewModel.shouldReturnPermissionState()))
                     && mTargetPackage != null) {
+                final boolean limitedStorageEnabled =
+                        LimitedStorageAccessHelper.isEnabled(this, mTargetPackage);
                 for (int i = 0; i < resultPermissions.length; i++) {
                     String permission = resultPermissions[i];
-                    grantResults[i] = mPackageManager.checkPermission(permission, mTargetPackage);
+                    int grantResult = mPackageManager.checkPermission(permission, mTargetPackage);
+                    if (grantResult != PackageManager.PERMISSION_GRANTED
+                            && limitedStorageEnabled
+                            && LimitedStorageAccessHelper.isStoragePermission(permission)) {
+                        grantResult = PackageManager.PERMISSION_GRANTED;
+                    }
+                    grantResults[i] = grantResult;
                 }
             } else {
                 grantResults = new int[0];

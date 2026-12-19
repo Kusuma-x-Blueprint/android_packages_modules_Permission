@@ -330,6 +330,18 @@
             </intent-filter>
         </activity>
 
+        <activity android:name="com.android.permissioncontroller.permission.ui.handheld.LimitedStorageAccessActivity"
+                  android:configChanges="orientation|keyboardHidden|screenSize"
+                  android:label="@string/limited_storage_access_title"
+                  android:exported="true"
+                  android:theme="@style/Theme.SafetyCenter"
+                  android:permission="android.permission.GRANT_RUNTIME_PERMISSIONS">
+            <intent-filter>
+                <action android:name="android.settings.ACTION_MANAGE_LIMITED_STORAGE_ACCESS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity android:name="com.android.permissioncontroller.permission.ui.ManagePermissionsActivity"
                   android:configChanges="orientation|keyboardHidden|screenSize"
                   android:label="@string/app_permissions"
