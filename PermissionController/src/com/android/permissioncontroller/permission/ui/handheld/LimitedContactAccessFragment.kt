@@ -48,10 +48,10 @@ class LimitedContactAccessFragment : PreferenceFragmentCompat() {
     private lateinit var pickerLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
         val args = requireArguments()
         targetPackageName = args.getString(Intent.EXTRA_PACKAGE_NAME) ?: ""
+
+        super.onCreate(savedInstanceState)
 
         pickerLauncher =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
