@@ -55,13 +55,13 @@ class LimitedStorageAccessFragment : PreferenceFragmentCompat() {
     private lateinit var addImageLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
         val args = requireArguments()
         targetPackageName = args.getString(Intent.EXTRA_PACKAGE_NAME) ?: ""
         @Suppress("DEPRECATION")
         targetUser =
             args.getParcelable(Intent.EXTRA_USER) ?: android.os.Process.myUserHandle()
+
+        super.onCreate(savedInstanceState)
 
         addFolderLauncher =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
