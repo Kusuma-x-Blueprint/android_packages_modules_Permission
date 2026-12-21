@@ -354,11 +354,6 @@
             </intent-filter>
         </activity>
 
-        <activity android:name="com.android.permissioncontroller.permission.ui.handheld.LimitedContactPickerActivity"
-                  android:configChanges="orientation|keyboardHidden|screenSize"
-                  android:exported="false"
-                  android:theme="@style/Theme.Material3.DayNight.NoActionBar" />
-
         <activity android:name="com.android.permissioncontroller.permission.ui.ManagePermissionsActivity"
                   android:configChanges="orientation|keyboardHidden|screenSize"
                   android:label="@string/app_permissions"

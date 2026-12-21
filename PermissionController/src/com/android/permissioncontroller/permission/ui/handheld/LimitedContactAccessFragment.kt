@@ -112,7 +112,7 @@ class LimitedContactAccessFragment : PreferenceFragmentCompat() {
 
     private fun launchPicker(grantType: Int) {
         val intent =
-            Intent(requireContext(), LimitedContactPickerActivity::class.java).apply {
+            Intent(LimitedContactAccessHelper.ACTION_PICK_LIMITED_CONTACTS).apply {
                 putExtra(Intent.EXTRA_PACKAGE_NAME, targetPackageName)
                 putExtra(LimitedContactAccessHelper.EXTRA_GRANT_TYPE, grantType)
             }
