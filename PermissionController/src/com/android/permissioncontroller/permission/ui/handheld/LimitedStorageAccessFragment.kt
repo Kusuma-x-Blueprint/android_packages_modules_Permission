@@ -22,26 +22,26 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
-import android.widget.Button
 import android.widget.ImageButton
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
-import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceViewHolder
 import com.android.permissioncontroller.R
 import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper
 import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHelper.StorageGrantItem
-import com.android.settingslib.widget.LayoutPreference
+import com.android.settingslib.widget.ActionButtonsPreference
+import com.android.settingslib.widget.IntroPreference
+import com.android.settingslib.widget.SettingsBasePreferenceFragment
 
 /**
  * Settings screen for managing an app's Limited Storage Access items:
  * 3 ActionButtons (Add folder, Add file, Add image) and categorized lists
  * (Folders, Files, Images), each item with a delete button.
  */
-class LimitedStorageAccessFragment : PreferenceFragmentCompat() {
+class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
 
     private lateinit var targetPackageName: String
     private lateinit var targetUser: UserHandle
@@ -93,34 +93,35 @@ class LimitedStorageAccessFragment : PreferenceFragmentCompat() {
         val context = requireContext()
         val screen = preferenceManager.createPreferenceScreen(context)
 
+        createAppHeaderPreference(context)?.let { screen.addPreference(it) }
+
         val actionsPref =
-            LayoutPreference(context, R.layout.limited_storage_action_buttons).apply {
+            ActionButtonsPreference(context).apply {
                 key = "limited_storage_actions"
-                isSelectable = false
+                setButton1Text(R.string.limited_storage_add_folder)
+                setButton1Icon(R.drawable.ic_limited_add_folder)
+                setButton1OnClickListener { launchFolderPicker() }
+                setButton2Text(R.string.limited_storage_add_file)
+                setButton2Icon(R.drawable.ic_limited_add_file)
+                setButton2OnClickListener { launchFilePicker("*/*", addFileLauncher) }
+                setButton3Text(R.string.limited_storage_add_image)
+                setButton3Icon(R.drawable.ic_limited_add_image)
+                setButton3OnClickListener { launchFilePicker("image/*", addImageLauncher) }
             }
-        actionsPref.findViewById<Button>(R.id.btn_add_folder)?.setOnClickListener {
-            launchFolderPicker()
-        }
-        actionsPref.findViewById<Button>(R.id.btn_add_file)?.setOnClickListener {
-            launchFilePicker("*/*", addFileLauncher)
-        }
-        actionsPref.findViewById<Button>(R.id.btn_add_image)?.setOnClickListener {
-            launchFilePicker("image/*", addImageLauncher)
-        }
         screen.addPreference(actionsPref)
 
         foldersCategory =
-            PreferenceCategory(context).apply {
+            PermissionPreferenceCategory(context).apply {
                 key = "category_folders"
                 setTitle(R.string.limited_storage_category_folders)
             }
         filesCategory =
-            PreferenceCategory(context).apply {
+            PermissionPreferenceCategory(context).apply {
                 key = "category_files"
                 setTitle(R.string.limited_storage_category_files)
             }
         imagesCategory =
-            PreferenceCategory(context).apply {
+            PermissionPreferenceCategory(context).apply {
                 key = "category_images"
                 setTitle(R.string.limited_storage_category_images)
             }
@@ -136,6 +137,25 @@ class LimitedStorageAccessFragment : PreferenceFragmentCompat() {
     override fun onResume() {
         super.onResume()
         refreshGrants()
+    }
+
+    private fun createAppHeaderPreference(context: Context): IntroPreference? {
+        if (targetPackageName.isEmpty()) return null
+        return try {
+            val pm = context.packageManager
+            val packageInfo = pm.getPackageInfo(targetPackageName, 0)
+            val appInfo = packageInfo.applicationInfo ?: return null
+            IntroPreference(context).apply {
+                key = "limited_storage_app_header"
+                icon = pm.getApplicationIcon(appInfo)
+                title = pm.getApplicationLabel(appInfo)
+                if (!packageInfo.versionName.isNullOrEmpty()) {
+                    summary = packageInfo.versionName
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun launchFolderPicker() {

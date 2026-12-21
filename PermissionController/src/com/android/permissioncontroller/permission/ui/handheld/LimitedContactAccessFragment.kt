@@ -21,23 +21,23 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.UserHandle
-import android.widget.Button
 import android.widget.ImageButton
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
-import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceViewHolder
 import com.android.permissioncontroller.R
 import com.android.permissioncontroller.permission.utils.LimitedContactAccessHelper
 import com.android.permissioncontroller.permission.utils.LimitedContactAccessHelper.ContactGrantItem
-import com.android.settingslib.widget.LayoutPreference
+import com.android.settingslib.widget.ActionButtonsPreference
+import com.android.settingslib.widget.IntroPreference
+import com.android.settingslib.widget.SettingsBasePreferenceFragment
 
 /**
  * Settings screen for managing an app's Limited Contact Access grants.
  */
-class LimitedContactAccessFragment : PreferenceFragmentCompat() {
+class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
 
     private lateinit var targetPackageName: String
 
@@ -65,34 +65,41 @@ class LimitedContactAccessFragment : PreferenceFragmentCompat() {
         val context = requireContext()
         val screen = preferenceManager.createPreferenceScreen(context)
 
+        createAppHeaderPreference(context)?.let { screen.addPreference(it) }
+
         val actionsPref =
-            LayoutPreference(context, R.layout.limited_contact_action_buttons).apply {
+            ActionButtonsPreference(context).apply {
                 key = "limited_contact_actions"
-                isSelectable = false
+                setButton1Text(R.string.limited_contact_add_contact)
+                setButton1Icon(R.drawable.ic_limited_add_contact)
+                setButton1OnClickListener {
+                    launchPicker(LimitedContactAccessHelper.GRANT_TYPE_CONTACT)
+                }
+                setButton2Text(R.string.limited_contact_add_group)
+                setButton2Icon(R.drawable.ic_limited_add_group)
+                setButton2OnClickListener {
+                    launchPicker(LimitedContactAccessHelper.GRANT_TYPE_GROUP)
+                }
+                setButton3Text(R.string.limited_contact_add_data)
+                setButton3Icon(R.drawable.ic_limited_add_data)
+                setButton3OnClickListener {
+                    launchPicker(LimitedContactAccessHelper.GRANT_TYPE_DATA)
+                }
             }
-        actionsPref.findViewById<Button>(R.id.btn_add_contact)?.setOnClickListener {
-            launchPicker(LimitedContactAccessHelper.GRANT_TYPE_CONTACT)
-        }
-        actionsPref.findViewById<Button>(R.id.btn_add_group)?.setOnClickListener {
-            launchPicker(LimitedContactAccessHelper.GRANT_TYPE_GROUP)
-        }
-        actionsPref.findViewById<Button>(R.id.btn_add_data)?.setOnClickListener {
-            launchPicker(LimitedContactAccessHelper.GRANT_TYPE_DATA)
-        }
         screen.addPreference(actionsPref)
 
         contactsCategory =
-            PreferenceCategory(context).apply {
+            PermissionPreferenceCategory(context).apply {
                 key = "category_contacts"
                 setTitle(R.string.limited_contact_category_contacts)
             }
         groupsCategory =
-            PreferenceCategory(context).apply {
+            PermissionPreferenceCategory(context).apply {
                 key = "category_groups"
                 setTitle(R.string.limited_contact_category_groups)
             }
         dataCategory =
-            PreferenceCategory(context).apply {
+            PermissionPreferenceCategory(context).apply {
                 key = "category_data"
                 setTitle(R.string.limited_contact_category_data)
             }
@@ -108,6 +115,25 @@ class LimitedContactAccessFragment : PreferenceFragmentCompat() {
     override fun onResume() {
         super.onResume()
         refreshGrants()
+    }
+
+    private fun createAppHeaderPreference(context: Context): IntroPreference? {
+        if (targetPackageName.isEmpty()) return null
+        return try {
+            val pm = context.packageManager
+            val packageInfo = pm.getPackageInfo(targetPackageName, 0)
+            val appInfo = packageInfo.applicationInfo ?: return null
+            IntroPreference(context).apply {
+                key = "limited_contact_app_header"
+                icon = pm.getApplicationIcon(appInfo)
+                title = pm.getApplicationLabel(appInfo)
+                if (!packageInfo.versionName.isNullOrEmpty()) {
+                    summary = packageInfo.versionName
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun launchPicker(grantType: Int) {

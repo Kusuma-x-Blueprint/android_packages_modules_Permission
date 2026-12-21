@@ -14,21 +14,26 @@
  * limitations under the License.
  */
 
-package com.android.permissioncontroller.permission.ui.handheld
+package com.android.permissioncontroller.permission.ui
 
 import android.content.Intent
 import android.os.Bundle
 import android.os.UserHandle
 import com.android.permissioncontroller.R
+import com.android.permissioncontroller.permission.ui.handheld.LimitedContactAccessFragment
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
+import com.android.settingslib.widget.SettingsThemeHelper
 
 /**
- * Activity hosting [LimitedStorageAccessFragment] for configuring an app's
- * Limited Storage Access folders, files, and images.
+ * Activity hosting [LimitedContactAccessFragment] for configuring an app's
+ * Limited Contact Access grants.
  */
-class LimitedStorageAccessActivity : CollapsingToolbarBaseActivity() {
+class LimitedContactAccessActivity : CollapsingToolbarBaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (SettingsThemeHelper.isExpressiveTheme(this)) {
+            setTheme(R.style.Theme_PermissionController_Settings_Expressive_FilterTouches)
+        }
         super.onCreate(savedInstanceState)
 
         val packageName = intent.getStringExtra(Intent.EXTRA_PACKAGE_NAME)
@@ -40,7 +45,7 @@ class LimitedStorageAccessActivity : CollapsingToolbarBaseActivity() {
         val user =
             intent.getParcelableExtra(Intent.EXTRA_USER) ?: android.os.Process.myUserHandle()
 
-        setTitle(R.string.limited_storage_access_title)
+        setTitle(R.string.limited_contact_access_title)
         setResult(RESULT_OK)
 
         if (savedInstanceState == null) {
@@ -48,7 +53,7 @@ class LimitedStorageAccessActivity : CollapsingToolbarBaseActivity() {
                 .beginTransaction()
                 .replace(
                     com.android.settingslib.collapsingtoolbar.R.id.content_frame,
-                    LimitedStorageAccessFragment.newInstance(packageName, user),
+                    LimitedContactAccessFragment.newInstance(packageName, user),
                 )
                 .commit()
         }

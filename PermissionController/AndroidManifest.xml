@@ -330,11 +330,11 @@
             </intent-filter>
         </activity>
 
-        <activity android:name="com.android.permissioncontroller.permission.ui.handheld.LimitedStorageAccessActivity"
+        <activity android:name="com.android.permissioncontroller.permission.ui.LimitedStorageAccessActivity"
                   android:configChanges="orientation|keyboardHidden|screenSize"
                   android:label="@string/limited_storage_access_title"
                   android:exported="true"
-                  android:theme="@style/Theme.SafetyCenter"
+                  android:theme="@style/Theme.PermissionController.Settings.FilterTouches"
                   android:permission="android.permission.GRANT_RUNTIME_PERMISSIONS">
             <intent-filter>
                 <action android:name="android.settings.ACTION_MANAGE_LIMITED_STORAGE_ACCESS" />
@@ -342,11 +342,11 @@
             </intent-filter>
         </activity>
 
-        <activity android:name="com.android.permissioncontroller.permission.ui.handheld.LimitedContactAccessActivity"
+        <activity android:name="com.android.permissioncontroller.permission.ui.LimitedContactAccessActivity"
                   android:configChanges="orientation|keyboardHidden|screenSize"
                   android:label="@string/limited_contact_access_title"
                   android:exported="true"
-                  android:theme="@style/Theme.SafetyCenter"
+                  android:theme="@style/Theme.PermissionController.Settings.FilterTouches"
                   android:permission="android.permission.GRANT_RUNTIME_PERMISSIONS">
             <intent-filter>
                 <action android:name="android.settings.ACTION_MANAGE_LIMITED_CONTACT_ACCESS" />

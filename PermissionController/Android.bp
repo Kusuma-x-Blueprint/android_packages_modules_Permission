@@ -130,6 +130,7 @@ android_library {
         "SettingsLibAppPreference",
         "SettingsLibSearchWidget",
         "SettingsLibLayoutPreference",
+        "SettingsLibActionButtonsPreference",
         "SettingsLibBarChartPreference",
         "SettingsLibBannerMessagePreference",
         "SettingsLibActionBarShadow",
