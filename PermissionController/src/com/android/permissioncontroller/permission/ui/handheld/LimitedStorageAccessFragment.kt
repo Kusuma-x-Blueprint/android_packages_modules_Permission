@@ -16,12 +16,14 @@
 
 package com.android.permissioncontroller.permission.ui.handheld
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
+import android.provider.MediaStore
 import android.widget.ImageButton
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
@@ -108,7 +110,7 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
                 setButton2OnClickListener { launchFilePicker("*/*", addFileLauncher) }
                 setButton3Text(R.string.limited_storage_add_image)
                 setButton3Icon(R.drawable.ic_limited_add_image)
-                setButton3OnClickListener { launchFilePicker("image/*", addImageLauncher) }
+                setButton3OnClickListener { launchImagePicker() }
             }
         screen.addPreference(actionsPref)
 
@@ -188,6 +190,19 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
                 putExtra(Intent.EXTRA_LOCAL_ONLY, true)
             }
         launcher.launch(intent)
+    }
+
+    @SuppressLint("NewApi")
+    private fun launchImagePicker() {
+        val intent =
+            Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                type = "image/*"
+                putExtra(
+                    MediaStore.EXTRA_PICK_IMAGES_MAX,
+                    MediaStore.getPickImagesMaxLimit(),
+                )
+            }
+        addImageLauncher.launch(intent)
     }
 
     private fun handlePickerResult(resultCode: Int, data: Intent?, grantType: Int) {
