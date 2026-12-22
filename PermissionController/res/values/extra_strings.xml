@@ -22,11 +22,10 @@
     <string name="limited_storage_category_folders">Folders</string>
     <string name="limited_storage_category_files">Files</string>
     <string name="limited_storage_category_images">Images</string>
-    <string name="limited_storage_empty_folders">No folders added</string>
-    <string name="limited_storage_empty_files">No files added</string>
-    <string name="limited_storage_empty_images">No images added</string>
     <string name="limited_storage_delete_item">Remove</string>
     <string name="limited_storage_add_failed">Could not add selected item</string>
+    <string name="limited_storage_zero_state_title">No files or folders allowed</string>
+    <string name="limited_storage_zero_state_summary">Add folders, files, or images above to let this app access them</string>
 
     <string name="limited_contact_access_title">Limited contact access</string>
     <string name="limited_contact_add_contact">Add contact</string>
@@ -35,7 +34,6 @@
     <string name="limited_contact_category_contacts">Contacts</string>
     <string name="limited_contact_category_groups">Groups</string>
     <string name="limited_contact_category_data">Numbers &amp; emails</string>
-    <string name="limited_contact_empty_contacts">No contacts added</string>
-    <string name="limited_contact_empty_groups">No groups added</string>
-    <string name="limited_contact_empty_data">No numbers or emails added</string>
+    <string name="limited_contact_zero_state_title">No contacts allowed</string>
+    <string name="limited_contact_zero_state_summary">Add contacts, groups, or numbers and emails above to let this app access them</string>
 </resources>

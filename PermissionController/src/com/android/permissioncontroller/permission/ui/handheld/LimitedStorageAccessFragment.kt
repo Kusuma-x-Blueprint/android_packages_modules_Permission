@@ -35,6 +35,7 @@ import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHel
 import com.android.settingslib.widget.ActionButtonsPreference
 import com.android.settingslib.widget.IntroPreference
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
+import com.android.settingslib.widget.ZeroStatePreference
 
 /**
  * Settings screen for managing an app's Limited Storage Access items:
@@ -49,6 +50,7 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
     private lateinit var foldersCategory: PreferenceCategory
     private lateinit var filesCategory: PreferenceCategory
     private lateinit var imagesCategory: PreferenceCategory
+    private lateinit var zeroStatePreference: ZeroStatePreference
 
     private lateinit var addFolderLauncher: ActivityResultLauncher<Intent>
     private lateinit var addFileLauncher: ActivityResultLauncher<Intent>
@@ -126,9 +128,18 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
                 setTitle(R.string.limited_storage_category_images)
             }
 
+        zeroStatePreference =
+            ZeroStatePreference(context).apply {
+                key = "limited_storage_zero_state"
+                setIcon(R.drawable.ic_limited_add_folder)
+                setTitle(R.string.limited_storage_zero_state_title)
+                setSummary(R.string.limited_storage_zero_state_summary)
+            }
+
         screen.addPreference(foldersCategory)
         screen.addPreference(filesCategory)
         screen.addPreference(imagesCategory)
+        screen.addPreference(zeroStatePreference)
 
         preferenceScreen = screen
         refreshGrants()
@@ -233,28 +244,23 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
         val files = grants.filter { it.grantType == LimitedStorageAccessHelper.GRANT_TYPE_FILE }
         val images = grants.filter { it.grantType == LimitedStorageAccessHelper.GRANT_TYPE_IMAGE }
 
-        populateCategory(foldersCategory, folders, R.string.limited_storage_empty_folders)
-        populateCategory(filesCategory, files, R.string.limited_storage_empty_files)
-        populateCategory(imagesCategory, images, R.string.limited_storage_empty_images)
+        populateCategory(foldersCategory, folders)
+        populateCategory(filesCategory, files)
+        populateCategory(imagesCategory, images)
+        zeroStatePreference.isVisible = grants.isEmpty()
     }
 
     private fun populateCategory(
         category: PreferenceCategory,
         items: List<StorageGrantItem>,
-        emptyResId: Int,
     ) {
         category.removeAll()
-        val context = requireContext()
         if (items.isEmpty()) {
-            val emptyPref =
-                Preference(context).apply {
-                    setSummary(emptyResId)
-                    isSelectable = false
-                    isEnabled = false
-                }
-            category.addPreference(emptyPref)
+            category.isVisible = false
             return
         }
+        category.isVisible = true
+        val context = requireContext()
 
         for (item in items) {
             val pref =

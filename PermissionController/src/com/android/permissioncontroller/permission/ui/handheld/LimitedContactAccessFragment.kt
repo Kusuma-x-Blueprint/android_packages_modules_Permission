@@ -33,6 +33,7 @@ import com.android.permissioncontroller.permission.utils.LimitedContactAccessHel
 import com.android.settingslib.widget.ActionButtonsPreference
 import com.android.settingslib.widget.IntroPreference
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
+import com.android.settingslib.widget.ZeroStatePreference
 
 /**
  * Settings screen for managing an app's Limited Contact Access grants.
@@ -44,6 +45,7 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
     private lateinit var contactsCategory: PreferenceCategory
     private lateinit var groupsCategory: PreferenceCategory
     private lateinit var dataCategory: PreferenceCategory
+    private lateinit var zeroStatePreference: ZeroStatePreference
 
     private lateinit var pickerLauncher: ActivityResultLauncher<Intent>
 
@@ -104,9 +106,18 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
                 setTitle(R.string.limited_contact_category_data)
             }
 
+        zeroStatePreference =
+            ZeroStatePreference(context).apply {
+                key = "limited_contact_zero_state"
+                setIcon(R.drawable.ic_limited_add_contact)
+                setTitle(R.string.limited_contact_zero_state_title)
+                setSummary(R.string.limited_contact_zero_state_summary)
+            }
+
         screen.addPreference(contactsCategory)
         screen.addPreference(groupsCategory)
         screen.addPreference(dataCategory)
+        screen.addPreference(zeroStatePreference)
 
         preferenceScreen = screen
         refreshGrants()
@@ -155,28 +166,23 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
         val groups = grants.filter { it.grantType == LimitedContactAccessHelper.GRANT_TYPE_GROUP }
         val data = grants.filter { it.grantType == LimitedContactAccessHelper.GRANT_TYPE_DATA }
 
-        populateCategory(contactsCategory, contacts, R.string.limited_contact_empty_contacts)
-        populateCategory(groupsCategory, groups, R.string.limited_contact_empty_groups)
-        populateCategory(dataCategory, data, R.string.limited_contact_empty_data)
+        populateCategory(contactsCategory, contacts)
+        populateCategory(groupsCategory, groups)
+        populateCategory(dataCategory, data)
+        zeroStatePreference.isVisible = grants.isEmpty()
     }
 
     private fun populateCategory(
         category: PreferenceCategory,
         items: List<ContactGrantItem>,
-        emptyResId: Int,
     ) {
         category.removeAll()
-        val context = requireContext()
         if (items.isEmpty()) {
-            val emptyPref =
-                Preference(context).apply {
-                    setSummary(emptyResId)
-                    isSelectable = false
-                    isEnabled = false
-                }
-            category.addPreference(emptyPref)
+            category.isVisible = false
             return
         }
+        category.isVisible = true
+        val context = requireContext()
 
         for (item in items) {
             val pref =
