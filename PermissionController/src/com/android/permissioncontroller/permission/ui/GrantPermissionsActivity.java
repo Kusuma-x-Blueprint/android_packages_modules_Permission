@@ -1192,16 +1192,14 @@ public class GrantPermissionsActivity extends SettingsActivity
 
             if ((mDelegated || (mViewModel != null && mViewModel.shouldReturnPermissionState()))
                     && mTargetPackage != null) {
-                final boolean limitedStorageEnabled =
-                        LimitedStorageAccessHelper.isEnabled(this, mTargetPackage);
                 final boolean limitedContactEnabled =
                         LimitedContactAccessHelper.isEnabled(this, mTargetPackage);
                 for (int i = 0; i < resultPermissions.length; i++) {
                     String permission = resultPermissions[i];
                     int grantResult = mPackageManager.checkPermission(permission, mTargetPackage);
                     if (grantResult != PackageManager.PERMISSION_GRANTED
-                            && ((limitedStorageEnabled
-                                    && LimitedStorageAccessHelper.isStoragePermission(permission))
+                            && (LimitedStorageAccessHelper.isEnabledForPermission(
+                                    this, mTargetPackage, permission)
                                     || (limitedContactEnabled
                                     && LimitedContactAccessHelper.isContactsPermission(
                                             permission)))) {

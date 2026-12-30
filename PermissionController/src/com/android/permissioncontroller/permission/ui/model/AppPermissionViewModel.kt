@@ -578,7 +578,11 @@ class AppPermissionViewModel(
                         ) {
                             LimitedContactAccessHelper.isEnabled(app, packageName)
                         } else {
-                            LimitedStorageAccessHelper.isEnabled(app, packageName)
+                            LimitedStorageAccessHelper.isEnabledForGroup(
+                                app,
+                                packageName,
+                                group.permGroupName,
+                            )
                         }
                     val isFullGranted = group.isGranted && !isPartialStorageGrant(group)
                     allowedState.isChecked = isFullGranted
@@ -951,7 +955,12 @@ class AppPermissionViewModel(
             if (LimitedContactAccessHelper.isContactsPermissionGroup(group.permGroupName)) {
                 LimitedContactAccessHelper.setEnabled(app, packageName, true)
             } else {
-                LimitedStorageAccessHelper.setEnabled(app, packageName, true)
+                LimitedStorageAccessHelper.setEnabledForGroup(
+                    app,
+                    packageName,
+                    group.permGroupName,
+                    true,
+                )
             }
             logPermissionChanges(group, newGroup, buttonClicked)
             buttonStateLiveData.update()
@@ -959,7 +968,12 @@ class AppPermissionViewModel(
         }
 
         if (LimitedStorageAccessHelper.isStoragePermissionGroup(group.permGroupName)) {
-            LimitedStorageAccessHelper.setEnabled(app, packageName, false)
+            LimitedStorageAccessHelper.setEnabledForGroup(
+                app,
+                packageName,
+                group.permGroupName,
+                false,
+            )
             buttonStateLiveData.update()
         } else if (LimitedContactAccessHelper.isContactsPermissionGroup(group.permGroupName)) {
             LimitedContactAccessHelper.setEnabled(app, packageName, false)

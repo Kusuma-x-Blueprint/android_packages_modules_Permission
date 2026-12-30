@@ -817,7 +817,12 @@ class GrantPermissionsViewModel(
         if (LimitedContactAccessHelper.isContactsPermissionGroup(groupState.group.permGroupName)) {
             LimitedContactAccessHelper.setEnabled(app, packageName, true)
         } else {
-            LimitedStorageAccessHelper.setEnabled(app, packageName, true)
+            LimitedStorageAccessHelper.setEnabledForGroup(
+                app,
+                packageName,
+                groupState.group.permGroupName,
+                true,
+            )
         }
         groupState.state = STATE_GRANTED
         reportButtonClickResult(
@@ -1176,7 +1181,12 @@ class GrantPermissionsViewModel(
                 LimitedContactAccessHelper.setEnabled(app, packageName, true)
                 LimitedContactAccessHelper.createManageIntent(app, packageName, user)
             } else {
-                LimitedStorageAccessHelper.setEnabled(app, packageName, true)
+                LimitedStorageAccessHelper.setEnabledForGroup(
+                    app,
+                    packageName,
+                    targetGroupName,
+                    true,
+                )
                 LimitedStorageAccessHelper.createManageIntent(app, packageName, user)
             }
         setPhotoPickerCallback()

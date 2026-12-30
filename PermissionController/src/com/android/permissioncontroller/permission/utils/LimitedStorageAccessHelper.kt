@@ -40,6 +40,13 @@ object LimitedStorageAccessHelper {
 
     const val SETTING_LIMITED_STORAGE_PACKAGES = "limited_storage_access_packages"
 
+    const val GROUP_VISUAL = "visual"
+    const val GROUP_AURAL = "aural"
+    const val GROUP_STORAGE = "storage"
+    const val GROUP_ALL_FILES = "all_files"
+
+    private val ALL_GROUPS = listOf(GROUP_VISUAL, GROUP_AURAL, GROUP_STORAGE, GROUP_ALL_FILES)
+
     const val GRANT_TYPE_FOLDER = 0
     const val GRANT_TYPE_FILE = 1
     const val GRANT_TYPE_IMAGE = 2
@@ -94,8 +101,109 @@ object LimitedStorageAccessHelper {
     }
 
     @JvmStatic
+    fun groupKeyForGroup(groupName: String?): String? {
+        return when (groupName) {
+            Manifest.permission_group.READ_MEDIA_VISUAL -> GROUP_VISUAL
+            Manifest.permission_group.READ_MEDIA_AURAL -> GROUP_AURAL
+            Manifest.permission_group.STORAGE -> GROUP_STORAGE
+            else -> null
+        }
+    }
+
+    @JvmStatic
+    fun groupKeyForPermission(permissionName: String?): String? {
+        return when (permissionName) {
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+            Manifest.permission.ACCESS_MEDIA_LOCATION -> GROUP_VISUAL
+            Manifest.permission.READ_MEDIA_AUDIO -> GROUP_AURAL
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE -> GROUP_STORAGE
+            Manifest.permission.MANAGE_EXTERNAL_STORAGE -> GROUP_ALL_FILES
+            else -> null
+        }
+    }
+
+    @JvmStatic
     fun isEnabled(context: Context, packageName: String?): Boolean {
         if (packageName.isNullOrEmpty()) return false
+        val entries = readEntries(context)
+        val prefix = "$packageName|"
+        return entries.any { it == packageName || it.startsWith(prefix) }
+    }
+
+    @JvmStatic
+    fun isEnabledForGroup(context: Context, packageName: String?, groupName: String?): Boolean {
+        val groupKey = groupKeyForGroup(groupName) ?: return false
+        return isEnabledForGroupKey(context, packageName, groupKey)
+    }
+
+    @JvmStatic
+    fun isEnabledForPermission(
+        context: Context,
+        packageName: String?,
+        permissionName: String?,
+    ): Boolean {
+        val groupKey = groupKeyForPermission(permissionName) ?: return false
+        return isEnabledForGroupKey(context, packageName, groupKey)
+    }
+
+    private fun isEnabledForGroupKey(
+        context: Context,
+        packageName: String?,
+        groupKey: String,
+    ): Boolean {
+        if (packageName.isNullOrEmpty()) return false
+        val entries = readEntries(context)
+        val key = "$packageName|$groupKey"
+        return entries.any { it == packageName || it == key }
+    }
+
+    @JvmStatic
+    fun setEnabledForGroup(
+        context: Context,
+        packageName: String?,
+        groupName: String?,
+        enabled: Boolean,
+    ) {
+        val groupKey = groupKeyForGroup(groupName) ?: return
+        setEnabledForGroupKey(context, packageName, groupKey, enabled)
+    }
+
+    private fun setEnabledForGroupKey(
+        context: Context,
+        packageName: String?,
+        groupKey: String,
+        enabled: Boolean,
+    ) {
+        if (packageName.isNullOrEmpty()) return
+        try {
+            val entries = readEntries(context).toMutableSet()
+            var changed = false
+            if (entries.remove(packageName)) {
+                ALL_GROUPS.forEach { entries.add("$packageName|$it") }
+                changed = true
+            }
+            val key = "$packageName|$groupKey"
+            if (enabled) {
+                if (entries.add(key)) changed = true
+            } else {
+                if (entries.remove(key)) changed = true
+            }
+            if (changed) {
+                Settings.Secure.putString(
+                    context.contentResolver,
+                    SETTING_LIMITED_STORAGE_PACKAGES,
+                    entries.joinToString(":"),
+                )
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to update limited storage access for $packageName ($groupKey)", e)
+        }
+    }
+
+    private fun readEntries(context: Context): List<String> {
         val raw =
             try {
                 Settings.Secure.getString(
@@ -105,36 +213,8 @@ object LimitedStorageAccessHelper {
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to read limited storage packages", e)
                 null
-            } ?: return false
-        return raw.split(':').any { it == packageName }
-    }
-
-    @JvmStatic
-    fun setEnabled(context: Context, packageName: String?, enabled: Boolean) {
-        if (packageName.isNullOrEmpty()) return
-        try {
-            val raw =
-                Settings.Secure.getString(
-                    context.contentResolver,
-                    SETTING_LIMITED_STORAGE_PACKAGES,
-                ) ?: ""
-            val packages = raw.split(':').filter { it.isNotEmpty() }.toMutableSet()
-            val changed =
-                if (enabled) {
-                    packages.add(packageName)
-                } else {
-                    packages.remove(packageName)
-                }
-            if (changed) {
-                Settings.Secure.putString(
-                    context.contentResolver,
-                    SETTING_LIMITED_STORAGE_PACKAGES,
-                    packages.joinToString(":"),
-                )
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to update limited storage access for $packageName", e)
-        }
+            } ?: return emptyList()
+        return raw.split(':').filter { it.isNotEmpty() }
     }
 
     @JvmStatic
