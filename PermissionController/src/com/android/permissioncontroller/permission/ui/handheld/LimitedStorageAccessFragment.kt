@@ -24,7 +24,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
 import android.provider.MediaStore
+import android.text.TextUtils
+import android.view.MotionEvent
+import android.view.View
 import android.widget.ImageButton
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -300,10 +304,13 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
         private val onDelete: (StorageGrantItem) -> Unit,
     ) : TwoTargetPreference(context) {
 
+        private var expanded = false
+
         init {
             val cleanPath = item.displayName.trimEnd('/')
             val lastSlash = cleanPath.lastIndexOf('/')
             title = if (lastSlash >= 0) cleanPath.substring(lastSlash + 1) else cleanPath
+            isSingleLineTitle = true
             summary = cleanPath
             setIcon(
                 when (item.grantType) {
@@ -313,7 +320,11 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
                 }
             )
             setIconSize(ICON_SIZE_SMALL)
-            isSelectable = false
+            setOnPreferenceClickListener {
+                expanded = !expanded
+                notifyChanged()
+                true
+            }
         }
 
         override fun getSecondTargetResId(): Int = R.layout.limited_storage_delete_widget
@@ -322,8 +333,49 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
 
         override fun onBindViewHolder(holder: PreferenceViewHolder) {
             super.onBindViewHolder(holder)
+            val titleView = holder.findViewById(android.R.id.title) as? TextView
+            titleView?.maxLines = 1
+            titleView?.ellipsize = TextUtils.TruncateAt.END
+            val summaryView = holder.findViewById(android.R.id.summary) as? TextView
+            if (expanded) {
+                summaryView?.maxLines = Int.MAX_VALUE
+                summaryView?.ellipsize = null
+            } else {
+                summaryView?.maxLines = 1
+                summaryView?.ellipsize = TextUtils.TruncateAt.END
+            }
+
+            val divider =
+                holder.findViewById(
+                    com.android.settingslib.widget.preference.twotarget.R.id.two_target_divider
+                )
+            divider?.visibility = View.GONE
+
             val deleteBtn = holder.findViewById(R.id.btn_delete_grant) as? ImageButton
-            deleteBtn?.setOnClickListener { onDelete(item) }
+            deleteBtn?.apply {
+                background = null
+                setOnClickListener { onDelete(item) }
+                setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            val btnLoc = IntArray(2)
+                            val rowLoc = IntArray(2)
+                            v.getLocationInWindow(btnLoc)
+                            holder.itemView.getLocationInWindow(rowLoc)
+                            holder.itemView.drawableHotspotChanged(
+                                btnLoc[0] - rowLoc[0] + event.x,
+                                btnLoc[1] - rowLoc[1] + event.y,
+                            )
+                            holder.itemView.isPressed = true
+                        }
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL -> {
+                            holder.itemView.isPressed = false
+                        }
+                    }
+                    false
+                }
+            }
         }
     }
 
