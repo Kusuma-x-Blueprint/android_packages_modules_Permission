@@ -24,7 +24,6 @@ import android.os.UserHandle
 import android.widget.ImageButton
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceViewHolder
 import com.android.permissioncontroller.R
@@ -33,6 +32,7 @@ import com.android.permissioncontroller.permission.utils.LimitedContactAccessHel
 import com.android.settingslib.widget.ActionButtonsPreference
 import com.android.settingslib.widget.IntroPreference
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
+import com.android.settingslib.widget.TwoTargetPreference
 import com.android.settingslib.widget.ZeroStatePreference
 
 /**
@@ -166,14 +166,15 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
         val groups = grants.filter { it.grantType == LimitedContactAccessHelper.GRANT_TYPE_GROUP }
         val data = grants.filter { it.grantType == LimitedContactAccessHelper.GRANT_TYPE_DATA }
 
-        populateCategory(contactsCategory, contacts)
-        populateCategory(groupsCategory, groups)
-        populateCategory(dataCategory, data)
+        populateCategory(contactsCategory, R.string.limited_contact_category_contacts, contacts)
+        populateCategory(groupsCategory, R.string.limited_contact_category_groups, groups)
+        populateCategory(dataCategory, R.string.limited_contact_category_data, data)
         zeroStatePreference.isVisible = grants.isEmpty()
     }
 
     private fun populateCategory(
         category: PreferenceCategory,
+        titleResId: Int,
         items: List<ContactGrantItem>,
     ) {
         category.removeAll()
@@ -183,6 +184,7 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
         }
         category.isVisible = true
         val context = requireContext()
+        category.title = "${context.getString(titleResId)} (${items.size})"
 
         for (item in items) {
             val pref =
@@ -203,7 +205,7 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
         context: Context,
         private val item: ContactGrantItem,
         private val onDelete: (ContactGrantItem) -> Unit,
-    ) : Preference(context) {
+    ) : TwoTargetPreference(context) {
 
         init {
             val primaryText = item.label.ifBlank { item.sublabel }
@@ -211,9 +213,20 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
             if (item.sublabel.isNotEmpty() && item.sublabel != primaryText) {
                 summary = item.sublabel
             }
+            setIcon(
+                when (item.grantType) {
+                    LimitedContactAccessHelper.GRANT_TYPE_GROUP -> R.drawable.ic_limited_item_group
+                    LimitedContactAccessHelper.GRANT_TYPE_DATA -> R.drawable.ic_limited_item_data
+                    else -> R.drawable.ic_limited_item_contact
+                }
+            )
+            setIconSize(ICON_SIZE_SMALL)
             isSelectable = false
-            widgetLayoutResource = R.layout.limited_storage_delete_widget
         }
+
+        override fun getSecondTargetResId(): Int = R.layout.limited_storage_delete_widget
+
+        override fun shouldHideSecondTarget(): Boolean = false
 
         override fun onBindViewHolder(holder: PreferenceViewHolder) {
             super.onBindViewHolder(holder)

@@ -21,5 +21,5 @@
     android:background="?android:attr/selectableItemBackgroundBorderless"
     android:contentDescription="@string/limited_storage_delete_item"
     android:scaleType="centerInside"
-    android:src="@android:drawable/ic_menu_delete"
+    android:src="@drawable/ic_limited_delete"
     android:tint="?android:attr/colorControlNormal" />

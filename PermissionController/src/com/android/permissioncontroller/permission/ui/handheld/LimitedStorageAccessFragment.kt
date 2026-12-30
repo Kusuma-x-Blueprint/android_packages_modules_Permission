@@ -28,7 +28,6 @@ import android.widget.ImageButton
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceViewHolder
 import com.android.permissioncontroller.R
@@ -37,6 +36,7 @@ import com.android.permissioncontroller.permission.utils.LimitedStorageAccessHel
 import com.android.settingslib.widget.ActionButtonsPreference
 import com.android.settingslib.widget.IntroPreference
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
+import com.android.settingslib.widget.TwoTargetPreference
 import com.android.settingslib.widget.ZeroStatePreference
 
 /**
@@ -259,14 +259,15 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
         val files = grants.filter { it.grantType == LimitedStorageAccessHelper.GRANT_TYPE_FILE }
         val images = grants.filter { it.grantType == LimitedStorageAccessHelper.GRANT_TYPE_IMAGE }
 
-        populateCategory(foldersCategory, folders)
-        populateCategory(filesCategory, files)
-        populateCategory(imagesCategory, images)
+        populateCategory(foldersCategory, R.string.limited_storage_category_folders, folders)
+        populateCategory(filesCategory, R.string.limited_storage_category_files, files)
+        populateCategory(imagesCategory, R.string.limited_storage_category_images, images)
         zeroStatePreference.isVisible = grants.isEmpty()
     }
 
     private fun populateCategory(
         category: PreferenceCategory,
+        titleResId: Int,
         items: List<StorageGrantItem>,
     ) {
         category.removeAll()
@@ -276,6 +277,7 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
         }
         category.isVisible = true
         val context = requireContext()
+        category.title = "${context.getString(titleResId)} (${items.size})"
 
         for (item in items) {
             val pref =
@@ -296,13 +298,27 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
         context: Context,
         private val item: StorageGrantItem,
         private val onDelete: (StorageGrantItem) -> Unit,
-    ) : Preference(context) {
+    ) : TwoTargetPreference(context) {
 
         init {
-            title = item.displayName
+            val cleanPath = item.displayName.trimEnd('/')
+            val lastSlash = cleanPath.lastIndexOf('/')
+            title = if (lastSlash >= 0) cleanPath.substring(lastSlash + 1) else cleanPath
+            summary = cleanPath
+            setIcon(
+                when (item.grantType) {
+                    LimitedStorageAccessHelper.GRANT_TYPE_FOLDER -> R.drawable.ic_limited_item_folder
+                    LimitedStorageAccessHelper.GRANT_TYPE_IMAGE -> R.drawable.ic_limited_item_image
+                    else -> R.drawable.ic_limited_item_file
+                }
+            )
+            setIconSize(ICON_SIZE_SMALL)
             isSelectable = false
-            widgetLayoutResource = R.layout.limited_storage_delete_widget
         }
+
+        override fun getSecondTargetResId(): Int = R.layout.limited_storage_delete_widget
+
+        override fun shouldHideSecondTarget(): Boolean = false
 
         override fun onBindViewHolder(holder: PreferenceViewHolder) {
             super.onBindViewHolder(holder)
