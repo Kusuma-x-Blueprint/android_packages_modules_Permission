@@ -19,11 +19,14 @@ package com.android.permissioncontroller.permission.ui.handheld
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.UserHandle
 import android.text.TextUtils
 import android.view.MotionEvent
+import android.view.TouchDelegate
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
@@ -170,15 +173,14 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
         val groups = grants.filter { it.grantType == LimitedContactAccessHelper.GRANT_TYPE_GROUP }
         val data = grants.filter { it.grantType == LimitedContactAccessHelper.GRANT_TYPE_DATA }
 
-        populateCategory(contactsCategory, R.string.limited_contact_category_contacts, contacts)
-        populateCategory(groupsCategory, R.string.limited_contact_category_groups, groups)
-        populateCategory(dataCategory, R.string.limited_contact_category_data, data)
+        populateCategory(contactsCategory, contacts)
+        populateCategory(groupsCategory, groups)
+        populateCategory(dataCategory, data)
         zeroStatePreference.isVisible = grants.isEmpty()
     }
 
     private fun populateCategory(
         category: PreferenceCategory,
-        titleResId: Int,
         items: List<ContactGrantItem>,
     ) {
         category.removeAll()
@@ -188,7 +190,6 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
         }
         category.isVisible = true
         val context = requireContext()
-        category.title = "${context.getString(titleResId)} (${items.size})"
 
         for (item in items) {
             val pref =
@@ -282,6 +283,23 @@ class LimitedContactAccessFragment : SettingsBasePreferenceFragment() {
                         }
                     }
                     false
+                }
+            }
+
+            val row = holder.itemView as? ViewGroup
+            if (row != null && deleteBtn != null) {
+                row.post {
+                    val rect = Rect()
+                    deleteBtn.getDrawingRect(rect)
+                    row.offsetDescendantRectToMyCoords(deleteBtn, rect)
+                    rect.top = 0
+                    rect.bottom = row.height
+                    if (row.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                        rect.left = 0
+                    } else {
+                        rect.right = row.width
+                    }
+                    row.touchDelegate = TouchDelegate(rect, deleteBtn)
                 }
             }
         }
