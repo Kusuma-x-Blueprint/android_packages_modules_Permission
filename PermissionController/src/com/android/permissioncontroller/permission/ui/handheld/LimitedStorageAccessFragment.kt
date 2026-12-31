@@ -20,13 +20,16 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
 import android.provider.MediaStore
 import android.text.TextUtils
 import android.view.MotionEvent
+import android.view.TouchDelegate
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
@@ -263,15 +266,14 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
         val files = grants.filter { it.grantType == LimitedStorageAccessHelper.GRANT_TYPE_FILE }
         val images = grants.filter { it.grantType == LimitedStorageAccessHelper.GRANT_TYPE_IMAGE }
 
-        populateCategory(foldersCategory, R.string.limited_storage_category_folders, folders)
-        populateCategory(filesCategory, R.string.limited_storage_category_files, files)
-        populateCategory(imagesCategory, R.string.limited_storage_category_images, images)
+        populateCategory(foldersCategory, folders)
+        populateCategory(filesCategory, files)
+        populateCategory(imagesCategory, images)
         zeroStatePreference.isVisible = grants.isEmpty()
     }
 
     private fun populateCategory(
         category: PreferenceCategory,
-        titleResId: Int,
         items: List<StorageGrantItem>,
     ) {
         category.removeAll()
@@ -281,7 +283,6 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
         }
         category.isVisible = true
         val context = requireContext()
-        category.title = "${context.getString(titleResId)} (${items.size})"
 
         for (item in items) {
             val pref =
@@ -374,6 +375,23 @@ class LimitedStorageAccessFragment : SettingsBasePreferenceFragment() {
                         }
                     }
                     false
+                }
+            }
+
+            val row = holder.itemView as? ViewGroup
+            if (row != null && deleteBtn != null) {
+                row.post {
+                    val rect = Rect()
+                    deleteBtn.getDrawingRect(rect)
+                    row.offsetDescendantRectToMyCoords(deleteBtn, rect)
+                    rect.top = 0
+                    rect.bottom = row.height
+                    if (row.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                        rect.left = 0
+                    } else {
+                        rect.right = row.width
+                    }
+                    row.touchDelegate = TouchDelegate(rect, deleteBtn)
                 }
             }
         }

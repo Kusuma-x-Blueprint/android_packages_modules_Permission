@@ -16,8 +16,10 @@
 -->
 <ImageButton xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/btn_delete_grant"
-    android:layout_width="48dp"
-    android:layout_height="48dp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:minWidth="56dp"
+    android:minHeight="48dp"
     android:background="?android:attr/selectableItemBackgroundBorderless"
     android:contentDescription="@string/limited_storage_delete_item"
     android:scaleType="centerInside"
